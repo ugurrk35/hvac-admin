@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import Image from "next/image";
 import { imagesApi, lookupApi, productsApi, fetchApi } from "@/lib/api";
+import { normalizeCategoryIds, validCategoryLookup, validProductBasics } from "@/lib/catalog-form";
 import {
   LookupProductAttribute,
   LookupProductAttributeValue,
@@ -188,7 +189,7 @@ export default function EditProductPage({
   const [currentTab, setCurrentTab] = useState<TabType>("basics");
   const [loading, setLoading] = useState(false);
   const [fetchLoading, setFetchLoading] = useState(true);
-  const [, setProduct] = useState<Product | null>(null);
+  const [product, setProduct] = useState<Product | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [campaignPackages, setCampaignPackages] = useState<CampaignPackage[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
@@ -226,7 +227,7 @@ export default function EditProductPage({
     campaignStartingPrice: 0,
     quantity: 0,
     isPublished: true,
-    categoryId: 1,
+    categoryId: 0,
     additionalCategoryIds: [] as number[],
     campaignPackageIds: [] as number[],
     brand: "",
@@ -504,14 +505,18 @@ export default function EditProductPage({
   useEffect(() => {
     const loadData = async () => {
       setFetchLoading(true);
+      setProduct(null);
+      setCategories([]);
+      setCategoriesLoading(true);
       try {
         await Promise.all([
           (async () => {
             try {
               const res = await lookupApi.getCategories();
-              if (res.success && res.data) setCategories(res.data);
-            } catch (e) {
-              setCategories([{ id: 1, name: "Genel" }]);
+              if (!res.success || !validCategoryLookup(res.data)) throw new Error("Kategoriler yüklenemedi.");
+              setCategories(res.data);
+            } catch {
+              setCategories([]);
             } finally {
               setCategoriesLoading(false);
             }
@@ -677,6 +682,7 @@ export default function EditProductPage({
     setFormData((prev) => ({
       ...prev,
       [name]: name === "categoryId" ? Number(value) : value,
+      ...(name === "categoryId" ? { additionalCategoryIds: prev.additionalCategoryIds.filter(id => id !== Number(value)) } : {}),
     }));
   };
 
@@ -685,6 +691,8 @@ export default function EditProductPage({
   const handleSubmit = async () => {
     setLoading(true);
     try {
+      if (fetchLoading || categoriesLoading || product?.id !== Number(id) || !validProductBasics(formData, categories)) throw new Error("Ürün veya kategoriler yüklenemedi; geçerli ürün bilgileri ve kategori seçimi gerekli.");
+      const additionalCategoryIds = normalizeCategoryIds(formData.categoryId, formData.additionalCategoryIds, categories);
       // 1. Ana resmin her zaman listenin başında (sortOrder: 0) olmasını sağla.
       const reorderedImages = [...images];
       const mainImageIndex = reorderedImages.findIndex(
@@ -728,6 +736,7 @@ export default function EditProductPage({
       // 2. Güncelleme için gönderilecek ana veriyi hazırlıyoruz.
       const updateData = {
         ...formData,
+        additionalCategoryIds,
         id: Number(id),
         productImages: imagesPayload, // Yeniden düzenlenmiş resim listesini kullan
         // 3. Hazırladığımız temiz kombinasyon payload'unu buraya koyuyoruz.
@@ -804,7 +813,7 @@ export default function EditProductPage({
   const canProceed = () => {
     switch (currentTab) {
       case "basics":
-        return formData.name && formData.sku && formData.basePrice > 0;
+        return validProductBasics(formData, categories);
       default:
         return true;
     }
@@ -862,7 +871,7 @@ export default function EditProductPage({
               <div className="space-y-2">
                 <Label htmlFor="categoryId">Kategori</Label>
                 <Select
-                  value={formData.categoryId.toString()}
+                  value={formData.categoryId > 0 ? formData.categoryId.toString() : undefined}
                   onValueChange={(value) =>
                     handleSelectChange("categoryId", value)
                   }
@@ -895,6 +904,14 @@ export default function EditProductPage({
               <p className="text-xs text-muted-foreground">
                 Ana kategori korunur. Ürün, seçilen diğer kategorilerde de listelenir.
               </p>
+              {categories.length > 0 && [...new Set(formData.additionalCategoryIds)].filter(id => !categories.some(category => category.id === id)).map(id => (
+                <div className="text-red-500 text-sm flex items-center gap-2" key={id}>
+                  Ek kategori #{id} artık mevcut değil.
+                  <Button type="button" variant="outline" onClick={() => setFormData(current => ({
+                    ...current, additionalCategoryIds: current.additionalCategoryIds.filter(value => value !== id)
+                  }))}>Bu bağlantıyı kaldır</Button>
+                </div>
+              ))}
               <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
                 {categories
                   .filter((category) => category.id !== formData.categoryId)
@@ -1831,6 +1848,8 @@ export default function EditProductPage({
 
   return (
     <div className="space-y-6">
+      {!fetchLoading && product?.id !== Number(id) && <p role="alert" className="text-red-500">Ürün yüklenemedi; kayıt değiştirilemez. Sayfayı yenileyin.</p>}
+      {!fetchLoading && !categoriesLoading && !categories.length && <p role="alert" className="text-red-500">Kategoriler yüklenemedi; ürün kaydedilemez. Sayfayı yenileyin.</p>}
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold text-palette-blue">Ürün Düzenle</h1>
         <AlertDialog>
@@ -1902,7 +1921,7 @@ export default function EditProductPage({
           {currentTab === "preview" ? (
             <Button
               onClick={handleSubmit}
-              disabled={loading || fetchLoading}
+              disabled={loading || fetchLoading || categoriesLoading || product?.id !== Number(id) || !validProductBasics(formData, categories)}
               className="bg-green-600 hover:bg-green-700 text-white"
             >
               {loading ? (

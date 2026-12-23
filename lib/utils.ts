@@ -84,11 +84,4 @@ export function isValidSlug(slug: string): boolean {
   const re = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
   return re.test(slug)
 }
-export function generateSlug(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .trim();
-}
+export { generateSlug } from "./catalog-form"

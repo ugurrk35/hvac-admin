@@ -510,6 +510,14 @@ export interface Category {
   name: string
   slug: string
   description: string
+  metaTitle?: string | null
+  metaDescription?: string | null
+  metaKeywords?: string | null
+  canonicalUrl?: string | null
+  ogTitle?: string | null
+  ogDescription?: string | null
+  ogImage?: string | null
+  twitterCardType?: string | null
   products?: Array<{ id: number; name: string }>
 }
 

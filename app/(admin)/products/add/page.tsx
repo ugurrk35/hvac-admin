@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ImagePlus, X, ChevronRight, ChevronLeft, Plus, Trash2, Loader2, Tag } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
+import { generateSlug, normalizeCategoryIds, validCategoryLookup, validProductBasics } from "@/lib/catalog-form"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import Image from "next/image"
 import { Badge } from "@/components/ui/badge"
@@ -139,15 +140,6 @@ const isValidProductAttributeValue = (val: unknown): val is LookupProductAttribu
 }
 
 
-const isValidCategory = (cat: unknown): cat is LookupCategory => {
-  return cat !== null &&
-    typeof cat === 'object' &&
-    'id' in cat &&
-    'name' in cat &&
-    typeof (cat as Record<string, unknown>).id === 'number' &&
-    typeof (cat as Record<string, unknown>).name === 'string'
-}
-
   // Lookup verilerini yükle
   useEffect(() => {
     const loadLookupData = async () => {
@@ -155,14 +147,11 @@ const isValidCategory = (cat: unknown): cat is LookupCategory => {
         // Kategorileri yükle
         try {
           const categoriesResponse = await lookupApi.getCategories()
-          if (categoriesResponse.success && Array.isArray(categoriesResponse.data)) {
-            const validCategories = categoriesResponse.data
-              .filter(isValidCategory)
-              .map(cat => ({ ...cat, id: cat.id ?? 0 }))
-            setCategories(validCategories)
-          }
-        } catch (error) {
+          if (!categoriesResponse.success || !validCategoryLookup(categoriesResponse.data)) throw new Error("Kategoriler yüklenemedi.")
+          setCategories(categoriesResponse.data)
+        } catch {
           setCategories([])
+          setError("Kategoriler yüklenemedi; ürün kaydedilemez. Sayfayı yenileyin.")
         }
 
         // Product attribute'ları yükle
@@ -534,12 +523,7 @@ const isValidCategory = (cat: unknown): cat is LookupCategory => {
     setBasicInfo((prev) => ({
       ...prev,
       name: value,
-      slug: value
-        .toLowerCase()
-        .replace(/[^a-z0-9\s-]/g, "")
-        .replace(/\s+/g, "-")
-        .replace(/-+/g, "-")
-        .trim(),
+      slug: !prev.slug || prev.slug === generateSlug(prev.name) ? generateSlug(value) : prev.slug,
     }))
   }
 
@@ -547,6 +531,8 @@ const isValidCategory = (cat: unknown): cat is LookupCategory => {
     try {
       setLoading(true)
       setError(null)
+      if (!validProductBasics(basicInfo, categories)) throw new Error("Ürün adı, SKU, fiyat, SEO URL ve kategori seçimlerini kontrol edin.")
+      const additionalCategoryIds = normalizeCategoryIds(basicInfo.categoryId, basicInfo.additionalCategoryIds, categories)
 
       // Yüklenmekte olan resimler var mı kontrol et
       const uploadingImages = images.filter((img) => img.uploading)
@@ -590,6 +576,7 @@ const isValidCategory = (cat: unknown): cat is LookupCategory => {
       // Fixed type issue with proper typing
       const payload: CreateProductPayloadNew & Record<string, unknown> = {
         ...basicInfo,
+        additionalCategoryIds,
         ...seoInfo,
         ...socialInfo,
         ...productInfo,
@@ -599,6 +586,7 @@ const isValidCategory = (cat: unknown): cat is LookupCategory => {
         ...(selectedRelated.length > 0 && { relatedProductIds: selectedRelated.slice(0, 4).map(x => x.id) }),
       }
       const response = await productsApi.createProduct(payload)
+      if (!response.success) throw new Error(response.message || "Ürün kaydedilemedi.")
       alert("Ürün başarıyla kaydedildi!")
       router.push("/products")
     } catch (error) {
@@ -622,7 +610,7 @@ const isValidCategory = (cat: unknown): cat is LookupCategory => {
   const canProceed = () => {
     switch (currentTab) {
       case "basics":
-        return basicInfo.name && basicInfo.sku && basicInfo.categoryId && basicInfo.basePrice > 0
+        return validProductBasics(basicInfo, categories)
       case "seo":
         return true // SEO alanları artık zorunlu değil (backend'de optional)
       case "social":
@@ -741,7 +729,7 @@ const isValidCategory = (cat: unknown): cat is LookupCategory => {
               <Label htmlFor="category">Kategori</Label>
               <Select
                 value={basicInfo.categoryId > 0 ? basicInfo.categoryId.toString() : undefined}
-                onValueChange={(value) => setBasicInfo((prev) => ({ ...prev, categoryId: Number(value) }))}
+                onValueChange={(value) => setBasicInfo(prev => ({ ...prev, categoryId: Number(value), additionalCategoryIds: prev.additionalCategoryIds.filter(id => id !== Number(value)) }))}
               >
                 <SelectTrigger className="border-palette-lightBlue">
                   <SelectValue placeholder="Kategori seçin" />
@@ -1580,7 +1568,7 @@ const isValidCategory = (cat: unknown): cat is LookupCategory => {
             {/* Kaydet butonu her tab'da görünsün */}
             <Button
               onClick={handleSubmit}
-              disabled={loading || !canProceed()}
+              disabled={loading || !validProductBasics(basicInfo, categories)}
               className="bg-green-600 hover:bg-green-700"
             >
               {loading ? "Kaydediliyor..." : "Ürünü Kaydet"}

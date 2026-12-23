@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn, generateSlug } from "@/lib/utils"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import type { CreateCategoryPayload } from "@/lib/types"
+import { requiredCategoryFields, isCanonicalSlug } from "@/lib/catalog-form"
 import RichTextEditor from "@/components/RichTextEditor"
 import { categoriesApi } from "@/lib/api"
 
@@ -36,7 +37,7 @@ export default function AddCategoryPage() {
     twitterCardType: "",
   })
 const handleSubmit = async () => {
-    if (!canProceed()) {
+    if (!requiredCategoryFields(formData, true)) {
       setError('Lütfen tüm gerekli alanları doldurun')
       return
     }
@@ -74,13 +75,13 @@ const handleSubmit = async () => {
 
 const canProceed = () => {
   const requiredFields = validationRules[currentTab];
-  return requiredFields.every(field => Boolean(formData[field as keyof CreateCategoryPayload]));
+  return requiredFields.every(field => typeof formData[field as keyof CreateCategoryPayload] === "string" && String(formData[field as keyof CreateCategoryPayload]).trim()) && (currentTab !== "basics" || isCanonicalSlug(formData.slug));
 };
   const handleNameChange = (value: string) => {
   setFormData((prev: CreateCategoryPayload) => ({
     ...prev,
     name: value,
-    slug: generateSlug(value),
+    slug: !prev.slug || prev.slug === generateSlug(prev.name) ? generateSlug(value) : prev.slug,
   }));
   setError(null);
 };
@@ -314,7 +315,7 @@ const canProceed = () => {
               onClick={() => {
                 handleSubmit()
               }}
-              disabled={loading || !canProceed()}
+              disabled={loading || !requiredCategoryFields(formData, true)}
               className="bg-palette-blue hover:bg-palette-lightBlue text-black hover:text-blue"
             >
               {loading ? "Kaydediliyor..." : "Kategori Kaydet"}

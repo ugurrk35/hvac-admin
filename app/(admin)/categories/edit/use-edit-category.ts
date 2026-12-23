@@ -2,69 +2,56 @@
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { categoriesApi } from "@/lib/api"
+import { categoryFormFromResponse, requiredCategoryFields } from "@/lib/catalog-form"
 import type { UpdateCategoryPayload } from "@/lib/types"
-
+const INITIAL_FORM_DATA: UpdateCategoryPayload = {
+  id: 0, name: "", slug: "", description: "",
+  metaTitle: "", metaDescription: "", metaKeywords: "", canonicalUrl: "",
+  ogTitle: "", ogDescription: "", ogImage: "", twitterCardType: ""
+}
 export function useEditCategory(id: string) {
   const router = useRouter()
   const [formData, setFormData] = useState<UpdateCategoryPayload>(INITIAL_FORM_DATA)
   const [loading, setLoading] = useState(false)
   const [initialLoading, setInitialLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-
+  const [loaded, setLoaded] = useState(false)
   useEffect(() => {
-    const fetch = async () => {
+    let cancelled = false
+    setInitialLoading(true)
+    setLoaded(false)
+    setError(null)
+    const fetchCategory = async () => {
       try {
-        const { data } = await categoriesApi.getCategory(Number(id))
-       setFormData({
-  id: data.id,
-  name: data.name,
-  slug: data.slug,
-  description: data.description,
-  metaTitle: '',          // boş string veya API’den geliyorsa değer
-  metaDescription: '',
-  metaKeywords: '',
-  canonicalUrl: '',
-  ogTitle: '',
-  ogDescription: '',
-  ogImage: '',
-  twitterCardType: ''
-})
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const response = await categoriesApi.getCategory(Number(id))
+        const data = response.data
+        if (!response.success || !data || data.id !== Number(id)) throw new Error(response.message || "Kategori yüklenemedi.")
+        if (cancelled) return
+        setFormData(categoryFormFromResponse(data))
+        setLoaded(true)
       } catch (err) {
-        setError("Kategori yüklenemedi.")
+        if (!cancelled) setError(err instanceof Error ? err.message : "Kategori yüklenemedi.")
       } finally {
-        setInitialLoading(false)
+        if (!cancelled) setInitialLoading(false)
       }
     }
-    fetch()
+    void fetchCategory()
+    return () => { cancelled = true }
   }, [id])
-
   const handleSubmit = async () => {
+    if (!loaded || formData.id !== Number(id) || !requiredCategoryFields(formData, false)) {
+      setError("Geçerli bir kategori adı ve SEO URL girin.")
+      return
+    }
     try {
       setLoading(true)
-      await categoriesApi.updateCategory(Number(id), formData)
+      setError(null)
+      const response = await categoriesApi.updateCategory(Number(id), formData)
+      if (!response.success) throw new Error(response.message || "Kategori güncellenemedi.")
       router.push("/categories")
-    } catch {
-      setError("Kategori güncellenemedi.")
-    } finally {
-      setLoading(false)
-    }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Kategori güncellenemedi.")
+    } finally { setLoading(false) }
   }
-
-  return { formData, setFormData, loading, error, handleSubmit, initialLoading }
-}
-
-const INITIAL_FORM_DATA: UpdateCategoryPayload = {
-    id: 0, // ID başlangıçta 0 olabilir, güncelleme sırasında API tarafından ayarlanacak
-  name: "",
-  slug: "",
-  description: "",
-  metaTitle: "",
-  metaDescription: "",
-  metaKeywords: "",
-  canonicalUrl: "",
-  ogTitle: "",
-  ogDescription: "",
-  ogImage: "",
-  twitterCardType: "",
+  return { formData, setFormData, loading, error, handleSubmit, initialLoading, loaded }
 }

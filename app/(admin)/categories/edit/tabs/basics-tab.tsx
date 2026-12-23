@@ -11,20 +11,9 @@ interface Props {
 
 export function BasicsTab({ formData, setFormData }: Props) {
   const handleNameChange = (value: string) => {
-    const slug = value
-      .toLowerCase()
-      .replace(/[^a-z0-9\s-]/g, "")
-      .replace(/\s+/g, "-")
-      .replace(/-+/g, "-")
-      .trim()
-
-    setFormData((prev) => ({
-      ...prev,
-      name: value,
-      slug,
-    }))
+    // Existing URLs remain stable unless the SEO URL field itself is edited.
+    setFormData(prev => ({ ...prev, name: value }))
   }
-
   return (
     <div className="space-y-4">
       <div className="space-y-2">
