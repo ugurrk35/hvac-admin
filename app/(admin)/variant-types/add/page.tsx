@@ -73,11 +73,12 @@ export default function AddVariantTypePage() {
   }
 
   const isFormValid = () => {
-    if (!formData.name) return false
+    if (!formData.name.trim()) return false
     if (formData.isPersonalizationText) {
       return formData.textPrompt && formData.maxLength > 0
     } else {
-      return formData.productAttributeValues.length > 0 && formData.productAttributeValues.every((v) => v.value)
+      const values = formData.productAttributeValues.map((v) => v.value.trim().toLocaleLowerCase("tr-TR"))
+      return values.length > 0 && values.every(Boolean) && new Set(values).size === values.length
     }
   }
 
@@ -104,8 +105,9 @@ export default function AddVariantTypePage() {
                 onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
                 className="border-palette-lightBlue"
                 required
-                placeholder="Örn: Renk, Beden, Materyal"
+                placeholder="Örn: Isıtma Kapasitesi (kW), Soğutma Kapasitesi (BTU/h)"
               />
+              <p className="text-sm text-muted-foreground">Kategori filtresinde kullanmak için kW veya BTU/h değerlerini gerçek ürün teknik bilgilerine göre tanımlayın. Ardından ürün düzenleme ekranındaki varyant kombinasyonuna bu değeri seçin. Ürüne atanmayan değerler vitrinde gösterilmez.</p>
             </div>
 
             <div className="flex items-center space-x-2">
