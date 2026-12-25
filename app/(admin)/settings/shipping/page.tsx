@@ -45,7 +45,16 @@ export default function ShippingSettingsPage() {
     setIsMethodSelectionEnabled(settings.data?.isMethodSelectionEnabled ?? false)
   }
 
-  useEffect(() => { load().catch(() => setMessage("Kargo yöntemleri yüklenemedi.")) }, [])
+  useEffect(() => {
+    let active = true
+    void Promise.all([
+      fetchApi<ApiResponse<ShippingMethod[]>>("/admin/shipping-methods"),
+      fetchApi<ApiResponse<{ isMethodSelectionEnabled: boolean }>>("/admin/shipping-methods/settings"),
+    ]).then(([response, settings]) => {
+      if (active) { setMethods(response.data ?? []); setIsMethodSelectionEnabled(settings.data?.isMethodSelectionEnabled ?? false) }
+    }).catch(() => { if (active) setMessage("Kargo yöntemleri yüklenemedi.") })
+    return () => { active = false }
+  }, [])
 
   const saveDisplay = async (value: boolean) => {
     setSavingDisplay(true); setMessage(null)
@@ -106,7 +115,11 @@ function RateOverridesPanel({ method, onClose }: { method: ShippingMethod; onClo
   const empty = { city: "", district: "", price: "", freeShippingThreshold: "", isActive: true }
   const [items, setItems] = useState<RateOverride[]>([]); const [form, setForm] = useState(empty); const [editing, setEditing] = useState<number | null>(null)
   const load = async () => setItems((await fetchApi<ApiResponse<RateOverride[]>>(`/admin/shipping-methods/${method.id}/rate-overrides`)).data ?? [])
-  useEffect(() => { load().catch(() => setItems([])) }, [method.id])
+  useEffect(() => {
+    let active = true
+    void fetchApi<ApiResponse<RateOverride[]>>("/admin/shipping-methods/" + method.id + "/rate-overrides").then(response => { if (active) setItems(response.data ?? []) }).catch(() => { if (active) setItems([]) })
+    return () => { active = false }
+  }, [method.id])
   const save = async () => { const payload = { city: form.city, district: form.district || null, price: form.price === "" ? null : Number(form.price), freeShippingThreshold: form.freeShippingThreshold === "" ? null : Number(form.freeShippingThreshold), isActive: form.isActive }; await fetchApi(editing ? `/admin/shipping-methods/rate-overrides/${editing}` : `/admin/shipping-methods/${method.id}/rate-overrides`, { method: editing ? "PUT" : "POST", body: JSON.stringify(payload) }); setForm(empty); setEditing(null); await load() }
   return <Card className="space-y-4 p-6"><div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold">{method.name}: bölgesel kargo kuralı</h2><p className="text-sm text-muted-foreground">İlçe boş bırakılırsa tüm il için geçerlidir.</p></div><Button variant="outline" onClick={onClose}>Kapat</Button></div><div className="grid gap-3 md:grid-cols-4"><Input placeholder="İl" value={form.city} onChange={e=>setForm({...form,city:e.target.value})}/><Input placeholder="İlçe (opsiyonel)" value={form.district} onChange={e=>setForm({...form,district:e.target.value})}/><Input type="number" placeholder="Ücret (₺)" value={form.price} onChange={e=>setForm({...form,price:e.target.value})}/><Input type="number" placeholder="Ücretsiz kargo eşiği" value={form.freeShippingThreshold} onChange={e=>setForm({...form,freeShippingThreshold:e.target.value})}/></div><div className="flex gap-2"><Button onClick={save} disabled={!form.city || (form.price === "" && form.freeShippingThreshold === "")}>{editing ? "Güncelle" : "Kural ekle"}</Button>{editing && <Button variant="outline" onClick={()=>{setEditing(null);setForm(empty)}}>İptal</Button>}</div><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="p-2">İl / ilçe</th><th className="p-2">Ücret</th><th className="p-2">Eşik</th><th/></tr></thead><tbody>{items.map(item=><tr key={item.id} className="border-b"><td className="p-2">{item.city}{item.district ? ` / ${item.district}` : ""}</td><td className="p-2">{item.price == null ? "Genel ücret" : `₺${item.price}`}</td><td className="p-2">{item.freeShippingThreshold == null ? "Genel eşik" : `₺${item.freeShippingThreshold}`}</td><td className="p-2 text-right"><Button size="sm" variant="outline" onClick={()=>{setEditing(item.id);setForm({city:item.city,district:item.district??"",price:item.price?.toString()??"",freeShippingThreshold:item.freeShippingThreshold?.toString()??"",isActive:item.isActive})}}>Düzenle</Button><Button size="sm" variant="ghost" onClick={async()=>{await fetchApi(`/admin/shipping-methods/rate-overrides/${item.id}`,{method:"DELETE"});await load()}}>Sil</Button></td></tr>)}</tbody></table></Card>
 }

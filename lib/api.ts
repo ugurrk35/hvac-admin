@@ -388,23 +388,45 @@ export type ProductListQuery = {
   sortOrder?: "asc" | "desc"
 }
 
+/** The same canonical keys are used by list queries and bulk previews. */
+export function productFilterFromQuery(params: ProductListQuery) {
+  return {
+    searchTerm: params.search?.trim() || undefined,
+    categoryId: params.categoryId,
+    isPublished: params.isPublished,
+    inStock: params.inStock,
+    minPrice: params.minPrice,
+    maxPrice: params.maxPrice,
+    brand: params.brand?.trim() || undefined,
+  }
+}
+
+export type BulkProductRequest = {
+  filter: ReturnType<typeof productFilterFromQuery>
+  basePrice?: number
+  quantity?: number
+  expectedCount: number
+  previewFingerprint?: string
+}
+export type BulkProductPreview = {
+  count: number
+  fingerprint: string
+  products: { id: number; name: string; basePrice: number; discountPrice: number | null; quantity: number }[]
+}
+
 export const productsApi = {
   duplicateProduct: (id: number) => fetchApi<ApiResponse<{ id?: number }>>(`/admin/AdminProduct/${id}/duplicate`, { method: "POST" }),
   getProducts: async (params: ProductListQuery): Promise<ProductsResponse> => {
+  const filter = productFilterFromQuery(params)
   const searchParams = new URLSearchParams({
     pageNumber: params.page.toString(),
     pageSize: params.pageSize.toString(),
-    ...(params.search && { searchTerm: params.search }),
-    ...(params.categoryId !== undefined && { categoryId: params.categoryId.toString() }),
-    ...(params.isPublished !== undefined && { isPublished: params.isPublished.toString() }),
-    ...(params.inStock !== undefined && { inStock: params.inStock.toString() }),
-    ...(params.minPrice !== undefined && { minPrice: params.minPrice.toString() }),
-    ...(params.maxPrice !== undefined && { maxPrice: params.maxPrice.toString() }),
-    ...(params.brand && { brand: params.brand }),
     ...(params.sortBy && { sortBy: params.sortBy }),
     ...(params.sortOrder && { sortOrder: params.sortOrder }),
   })
-
+  for (const [key, value] of Object.entries(filter)) {
+    if (value !== undefined) searchParams.set(key, String(value))
+  }
   return await fetchApi<ProductsResponse>(`/admin/AdminProduct?${searchParams}`)
 },
 updateProduct: (id: string, payload: Record<string, unknown>) => {

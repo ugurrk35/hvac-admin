@@ -15,8 +15,12 @@ export default function ReviewsModerationPage() {
   }, [filter]);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let active = true;
+    void reviewsAdminApi.list(filter === "all" ? undefined : filter).then(res => {
+      if (active && res.success) setItems(res.data || []);
+    });
+    return () => { active = false; };
+  }, [filter]);
 
   async function approve(id: number) {
     await reviewsAdminApi.approve(id);

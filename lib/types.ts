@@ -85,6 +85,7 @@ export interface BlogPostDetail {
   blogCategoryId: number
   blogCategoryName: string
   images: BlogImage[]
+  tags: { id: number; name: string }[]
   metaTitle: string
   metaDescription: string
   metaKeywords: string
@@ -96,6 +97,8 @@ export interface BlogPostDetail {
 }
 export interface BlogImage {
   id: number
+  imageId: number
+  sortOrder: number
   url: string
 }
 export interface BlogPost  {
@@ -326,8 +329,10 @@ export interface CreateBlogPostNewDto {
   ogImageUrl: string
   canonicalUrl: string
   schemaJson: string
-  tagIds: number[]
-  imageIds: number[]
+  tagIds?: number[]
+  imageIds?: number[]
+  replaceImages?: boolean
+  replaceTags?: boolean
 }
 export type BlogCategoryList = {
   id: number

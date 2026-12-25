@@ -7,8 +7,8 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { fetchApi } from "@/lib/api"
 import { useRouter } from "next/navigation"
-import RichTextEditor from "@/components/RichTextEditor"
-import { sanitizeHtml } from "@/lib/sanitize-html"
+import RichTextEditor from "@/components/CmsRichTextEditor"
+import { sanitizeCmsHtml as sanitizeHtml } from "@/lib/cms-content"
 
 export default function NewPage() {
   const router = useRouter()

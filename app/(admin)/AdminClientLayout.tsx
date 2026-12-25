@@ -252,15 +252,9 @@ export default function AdminClientLayout({
   const pathname = usePathname()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [openSubmenu, setOpenSubmenu] = useState<string | null>(null)
-  const [username, setUsername] = useState<string>("")
-  const [isClient, setIsClient] = useState(false)
   const { isAuthenticated, loading, user, logout } = useAuth()
 
-  useEffect(() => {
-    setIsClient(true)
-
-    if (user?.name) setUsername(user.name)
-  }, [user])
+  const username = user?.name ?? ""
 
   useEffect(() => {
     if (!loading && !isAuthenticated) window.location.href = "/login"
@@ -281,7 +275,7 @@ export default function AdminClientLayout({
     }
   }
 
-  if (!isClient || loading || !isAuthenticated) {
+  if (loading || !isAuthenticated) {
     return null
   }
 

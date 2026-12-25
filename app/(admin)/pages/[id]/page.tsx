@@ -7,8 +7,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { fetchApi } from "@/lib/api"
-import RichTextEditor from "@/components/RichTextEditor"
-import { sanitizeHtml } from "@/lib/sanitize-html"
+import RichTextEditor from "@/components/CmsRichTextEditor"
+import { sanitizeCmsHtml as sanitizeHtml } from "@/lib/cms-content"
 
 type CmsPageDetail = {
   id: number
@@ -34,7 +34,7 @@ export default function EditPage() {
     (async () => {
       try {
         const res = await fetchApi<{ data: CmsPageDetail }>(`/admin/pages/${id}`)
-        setForm(res.data)
+        setForm({ ...res.data, contentHtml: sanitizeHtml(res.data.contentHtml) })
       } catch {
         alert("Sayfa bulunamadı")
       } finally {
@@ -115,7 +115,7 @@ export default function EditPage() {
             <div className="min-h-[256px] border rounded-md">
               {!showPreview ? (
                 <div className="p-2">
-                  <RichTextEditor value={form.contentHtml} onChange={(v) => setForm({ ...form, contentHtml: v })} />
+                  <RichTextEditor value={form.contentHtml} onChange={(v) => setForm(current => current ? { ...current, contentHtml: v } : current)} />
                 </div>
               ) : (
                 <div className="p-4 prose max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(form.contentHtml) }} />

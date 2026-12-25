@@ -93,7 +93,11 @@ export default function ProductCampaignsPage() {
     setItems(list.data ?? []);
   };
   useEffect(() => {
-    void load().catch(() => setMessage("Paketler yüklenemedi."));
+    let active = true;
+    void fetchApi<{ data: Package[] }>("/admin/product-campaigns").then(list => {
+      if (active) setItems(list.data ?? []);
+    }).catch(() => { if (active) setMessage("Paketler yüklenemedi."); });
+    return () => { active = false; };
   }, []);
   const save = async () => {
     try {
