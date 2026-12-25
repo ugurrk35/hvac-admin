@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import RichTextEditor from "@/components/RichTextEditor";
 import { ProductContentEditors } from "@/components/ProductContentEditors";
+import { ProductDocumentsEditor } from "@/components/ProductDocumentsEditor";
 import {
   Select,
   SelectContent,
@@ -968,6 +969,7 @@ export default function EditProductPage({
               </div>
             </div>
             <ProductContentEditors value={formData} onChange={(next) => setFormData((prev) => ({ ...prev, ...next }))} />
+            <ProductDocumentsEditor key={id} productId={Number(id)} />
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-2">
                 <Label htmlFor="basePrice">Taban Fiyat *</Label>

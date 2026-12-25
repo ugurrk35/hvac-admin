@@ -11,6 +11,10 @@ type ContentValues = {
   documentsDetails: string
 }
 
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, char => (({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as Record<string, string>)[char] ?? char))
+}
+
 type UploadResponse = { data?: { url?: string; fileName?: string; documentType?: string } }
 
 export function ProductContentEditors({ value, onChange }: { value: ContentValues; onChange: (next: ContentValues) => void }) {
@@ -31,10 +35,10 @@ export function ProductContentEditors({ value, onChange }: { value: ContentValue
         const response = await fetchMultipartApi<UploadResponse>("/admin/product-documents/upload", form)
         const url = response.data?.url
         if (!url) throw new Error(`${file.name} yüklenemedi.`)
-        const label = response.data?.fileName || file.name
+        const label = escapeHtml(response.data?.fileName || file.name)
         parts.push(response.data?.documentType === "Görsel"
-          ? `<p><img src="${url}" alt="${label}" /></p>`
-          : `<p><a href="${url}" download data-product-document="true">${label}</a></p>`)
+          ? `<p><img src="${escapeHtml(url)}" alt="${label}" /></p>`
+          : `<p><a href="${escapeHtml(url)}" download data-product-document="true">${label}</a></p>`)
       }
       update("documentsDetails", `${value.documentsDetails}${parts.join("")}`)
     } catch (reason) {
