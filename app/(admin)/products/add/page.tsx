@@ -11,6 +11,8 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import RichTextEditor from "@/components/RichTextEditor"
 import { ProductContentEditors } from "@/components/ProductContentEditors"
+import { ProductVideoEditor } from "@/components/ProductVideoEditor"
+import { parseYoutubeVideoUrl } from "@/lib/youtube-video"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ImagePlus, X, ChevronRight, ChevronLeft, Plus, Trash2, Loader2, Tag } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
@@ -99,6 +101,7 @@ export default function AddProductPage() {
     technicalDetails: "",
     deliveryInstallationDetails: "",
     documentsDetails: "",
+    youtubeVideoUrl: "",
   })
 
   // Images State - Yeni yapı ile API entegrasyonu
@@ -532,6 +535,7 @@ const isValidProductAttributeValue = (val: unknown): val is LookupProductAttribu
       setLoading(true)
       setError(null)
       if (!validProductBasics(basicInfo, categories)) throw new Error("Ürün adı, SKU, fiyat, SEO URL ve kategori seçimlerini kontrol edin.")
+      if (parseYoutubeVideoUrl(productInfo.youtubeVideoUrl) === undefined) throw new Error("Geçerli bir YouTube video bağlantısı girin.")
       const additionalCategoryIds = normalizeCategoryIds(basicInfo.categoryId, basicInfo.additionalCategoryIds, categories)
 
       // Yüklenmekte olan resimler var mı kontrol et
@@ -1033,6 +1037,7 @@ const isValidProductAttributeValue = (val: unknown): val is LookupProductAttribu
               />
             </div>
             <ProductContentEditors value={productInfo} onChange={(next) => setProductInfo((prev) => ({ ...prev, ...next }))} />
+            <ProductVideoEditor value={productInfo.youtubeVideoUrl} onChange={(youtubeVideoUrl) => setProductInfo(prev => ({ ...prev, youtubeVideoUrl }))} />
           </div>
         )
 
@@ -1568,7 +1573,7 @@ const isValidProductAttributeValue = (val: unknown): val is LookupProductAttribu
             {/* Kaydet butonu her tab'da görünsün */}
             <Button
               onClick={handleSubmit}
-              disabled={loading || !validProductBasics(basicInfo, categories)}
+              disabled={loading || !validProductBasics(basicInfo, categories) || parseYoutubeVideoUrl(productInfo.youtubeVideoUrl) === undefined}
               className="bg-green-600 hover:bg-green-700"
             >
               {loading ? "Kaydediliyor..." : "Ürünü Kaydet"}

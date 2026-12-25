@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import RichTextEditor from "@/components/RichTextEditor";
 import { ProductContentEditors } from "@/components/ProductContentEditors";
+import { ProductVideoEditor } from "@/components/ProductVideoEditor";
+import { parseYoutubeVideoUrl, youtubeVideoUrl } from "@/lib/youtube-video";
 import { ProductDocumentsEditor } from "@/components/ProductDocumentsEditor";
 import {
   Select,
@@ -122,6 +124,7 @@ type Product = {
   technicalDetails?: string;
   deliveryInstallationDetails?: string;
   documentsDetails?: string;
+  youtubeVideoId?: string | null;
   productImages: ProductImage[];
   productTags: ProductTag[];
   attributeCombinations: AttributeCombination[];
@@ -217,6 +220,8 @@ export default function EditProductPage({
     RelatedProductSelection[]
   >([]);
 
+  const [videoInput, setVideoInput] = useState("");
+  const [originalVideo, setOriginalVideo] = useState("");
   const [formData, setFormData] = useState({
     name: "",
     slug: "",
@@ -550,6 +555,8 @@ export default function EditProductPage({
         if (response.success && response.data) {
           const productData: Product = result as Product;
           setProduct(productData);
+          const currentVideo = youtubeVideoUrl(productData.youtubeVideoId);
+          setVideoInput(currentVideo); setOriginalVideo(currentVideo);
           setFormData({
             name: productData.name,
             slug: productData.slug,
@@ -693,6 +700,7 @@ export default function EditProductPage({
     setLoading(true);
     try {
       if (fetchLoading || categoriesLoading || product?.id !== Number(id) || !validProductBasics(formData, categories)) throw new Error("Ürün veya kategoriler yüklenemedi; geçerli ürün bilgileri ve kategori seçimi gerekli.");
+      if (parseYoutubeVideoUrl(videoInput) === undefined) throw new Error("Geçerli bir YouTube video bağlantısı girin.");
       const additionalCategoryIds = normalizeCategoryIds(formData.categoryId, formData.additionalCategoryIds, categories);
       // 1. Ana resmin her zaman listenin başında (sortOrder: 0) olmasını sağla.
       const reorderedImages = [...images];
@@ -737,6 +745,7 @@ export default function EditProductPage({
       // 2. Güncelleme için gönderilecek ana veriyi hazırlıyoruz.
       const updateData = {
         ...formData,
+        ...(videoInput !== originalVideo ? { youtubeVideoUrl: videoInput } : {}),
         additionalCategoryIds,
         id: Number(id),
         productImages: imagesPayload, // Yeniden düzenlenmiş resim listesini kullan
@@ -814,7 +823,7 @@ export default function EditProductPage({
   const canProceed = () => {
     switch (currentTab) {
       case "basics":
-        return validProductBasics(formData, categories);
+        return validProductBasics(formData, categories) && parseYoutubeVideoUrl(videoInput) !== undefined;
       default:
         return true;
     }
@@ -969,6 +978,7 @@ export default function EditProductPage({
               </div>
             </div>
             <ProductContentEditors value={formData} onChange={(next) => setFormData((prev) => ({ ...prev, ...next }))} />
+            <ProductVideoEditor value={videoInput} onChange={setVideoInput} />
             <ProductDocumentsEditor key={id} productId={Number(id)} />
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-2">
@@ -1923,7 +1933,7 @@ export default function EditProductPage({
           {currentTab === "preview" ? (
             <Button
               onClick={handleSubmit}
-              disabled={loading || fetchLoading || categoriesLoading || product?.id !== Number(id) || !validProductBasics(formData, categories)}
+              disabled={loading || fetchLoading || categoriesLoading || product?.id !== Number(id) || !validProductBasics(formData, categories) || parseYoutubeVideoUrl(videoInput) === undefined}
               className="bg-green-600 hover:bg-green-700 text-white"
             >
               {loading ? (

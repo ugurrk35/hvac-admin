@@ -223,7 +223,7 @@ export default function ProductCampaignsPage() {
         </label>
         <section className="space-y-3 rounded-lg bg-slate-50 p-4">
           <div className="flex justify-between">
-            <h3 className="font-semibold">Lokasyonlar</h3>
+            <h3 className="font-semibold">Montaj fiyatı: şehir / ilçe</h3>
             <Button
               size="sm"
               variant="outline"
@@ -237,10 +237,11 @@ export default function ProductCampaignsPage() {
               Ekle
             </Button>
           </div>
+          <p className="text-sm text-slate-600">İlçe boşsa fiyat il geneli için geçerlidir. Belirli ilçeye ait satır, il geneli fiyatının yerine geçer. İl geneli satırı yoksa yalnızca tanımlı ilçeler sipariş verebilir.</p>
           {form.locations.map((location, index) => (
-            <div className="grid gap-2 md:grid-cols-3" key={index}>
+            <div className="grid gap-2 md:grid-cols-4" key={index}>
               <Input
-                placeholder="İl"
+                placeholder="İl" aria-label="Montaj ili" maxLength={100}
                 value={location.city}
                 onChange={(e) =>
                   setForm((v) => ({
@@ -252,7 +253,7 @@ export default function ProductCampaignsPage() {
                 }
               />
               <Input
-                placeholder="İlçe (opsiyonel)"
+                placeholder="İlçe (opsiyonel)" aria-label="Montaj ilçesi" maxLength={100}
                 value={location.district ?? ""}
                 onChange={(e) =>
                   setForm((v) => ({
@@ -265,7 +266,7 @@ export default function ProductCampaignsPage() {
               />
               <Input
                 type="number"
-                placeholder="Fiyat farkı"
+                placeholder="Fiyat farkı" aria-label="Montaj fiyat farkı" step="0.01"
                 value={location.priceAdjustment}
                 onChange={(e) =>
                   setForm((v) => ({
@@ -278,6 +279,9 @@ export default function ProductCampaignsPage() {
                   }))
                 }
               />
+              <Button type="button" variant="outline" onClick={() => setForm(v => ({ ...v, locations: v.locations.filter((_, i) => i !== index) }))}>
+                Lokasyonu kaldır
+              </Button>
             </div>
           ))}
         </section>
@@ -359,7 +363,7 @@ export default function ProductCampaignsPage() {
                   />
                   <Input
                     type="number"
-                    placeholder="Fiyat farkı"
+                    placeholder="Fiyat farkı" aria-label="Montaj fiyat farkı" step="0.01"
                     value={option.priceAdjustment}
                     onChange={(e) =>
                       updateGroup(index, {
