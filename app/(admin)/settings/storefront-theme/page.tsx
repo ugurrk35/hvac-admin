@@ -31,6 +31,58 @@ function parse(response: Envelope): Settings {
   return {...d,version:d.version??null}
 }
 
+const presetColors = [
+  "#FFFFFF", "#F5F8FA", "#E5E7EB", "#9CA3AF", "#475569", "#111827",
+  "#174E3D", "#103B2E", "#16A34A", "#84CC16", "#D8E95D", "#FACC15",
+  "#F37021", "#EA580C", "#DC2626", "#DB2777", "#9333EA", "#4F46E5",
+  "#174D78", "#2563EB", "#0EA5E9", "#0891B2", "#0D9488", "#000000",
+]
+
+function ColorPalette({ token, value, disabled, triggerDisabled, open, onToggle, onChange }: {
+  token: Token; value: string; disabled: boolean; triggerDisabled: boolean; open: boolean; onToggle: () => void; onChange: (value: string) => void
+}) {
+  const selected = validColor(value) ? value : token.defaultValue
+  const rgb = selected.slice(0, 7).toUpperCase()
+  const alpha = selected.length === 9 ? selected.slice(7).toUpperCase() : ""
+  const triggerId = token.key + "-palette-trigger"
+  const panelId = token.key + "-palette"
+  const choose = (hex: string) => onChange(hex.toUpperCase() + alpha)
+  return <div className="space-y-2" onKeyDown={e => {
+    if (open && e.key === "Escape") {
+      e.preventDefault()
+      onToggle()
+      document.getElementById(triggerId)?.focus()
+    }
+  }}>
+    <div className="flex flex-wrap items-center gap-2">
+      <button id={triggerId} type="button" disabled={triggerDisabled} aria-label={token.label + " renk paleti"} aria-expanded={open && !disabled} aria-controls={panelId}
+        onClick={onToggle} className="inline-flex items-center gap-2 min-h-11 rounded-lg border px-2 py-1.5 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:cursor-not-allowed">
+        <span className="relative inline-block rounded-md border w-9 h-8 overflow-hidden shrink-0" style={{backgroundImage:"repeating-conic-gradient(#e5e7eb 0% 25%, #ffffff 0% 50%)",backgroundSize:"12px 12px"}}>
+          <span className="absolute inset-0" style={{backgroundColor:selected}}/>
+        </span>
+        <span>Renk seç</span><span aria-hidden="true" className="text-muted-foreground">{open && !disabled ? "▴" : "▾"}</span>
+      </button>
+      <input id={token.key+"-hex"} aria-label={token.label+" HEX kodu"} title="HEX kodu (isteğe bağlı)" className="border rounded px-2 py-2 text-sm font-mono w-28" disabled={disabled} maxLength={9} value={value} onChange={e=>onChange(e.target.value)} aria-invalid={!validColor(value)} aria-describedby={token.key+"-hint"}/>
+    </div>
+    {open && !disabled && <section id={panelId} aria-label={token.label+" renk seçenekleri"} className="rounded-lg border bg-background p-3 space-y-3">
+      <div className="flex items-center justify-between"><p className="text-sm font-semibold">Renk paleti</p><button type="button" onClick={()=>{onToggle();document.getElementById(triggerId)?.focus()}} className="rounded border px-2 py-1 text-xs">Kapat</button></div>
+      <div className="grid grid-cols-6 gap-1.5">
+        {Array.from(new Set([token.defaultValue.slice(0,7).toUpperCase(), ...presetColors])).map(hex=>
+          <button key={hex} type="button" title={hex} aria-label={"Rengi seç "+hex} aria-pressed={rgb===hex}
+            onClick={()=>choose(hex)} className={"relative h-9 rounded border shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 "+(rgb===hex?"ring-2 ring-foreground ring-offset-1":"hover:ring-2 hover:ring-muted-foreground")} style={{backgroundColor:hex}}>
+            {rgb===hex&&<span aria-hidden="true" className="absolute inset-0 flex items-center justify-center font-bold text-white" style={{textShadow:"0 1px 3px #000, 0 0 2px #000"}}>✓</span>}
+          </button>)}
+      </div>
+      <label className="flex items-center justify-between gap-2 text-sm">Tüm renklerden seç
+        <input type="color" aria-label={token.label+" özel renk seçici"} value={rgb.toLowerCase()} onChange={e=>choose(e.target.value)} className="cursor-pointer h-10 w-16 rounded border"/>
+      </label>
+      <label className="block text-sm">Opaklık: {Math.round((alpha?parseInt(alpha,16):255)*100/255)}%
+        <input type="range" min={0} max={255} step={1} aria-label={token.label+" opaklık"} value={alpha?parseInt(alpha,16):255} onChange={e=>{const a=Number(e.target.value);onChange(rgb+(a===255?"":a.toString(16).padStart(2,"0").toUpperCase()))}} className="block w-full accent-primary"/>
+      </label>
+      <p className="text-xs text-muted-foreground">Seçim yalnızca taslağı ve önizlemeyi günceller.</p>
+    </section>}
+  </div>
+}
 export default function StorefrontThemePage(){
   const [settings,setSettings]=useState<Settings|null>(null)
   const [colors,setColors]=useState<Colors>({})
@@ -39,6 +91,7 @@ export default function StorefrontThemePage(){
   const [group,setGroup]=useState("")
   const [mobile,setMobile]=useState(false)
   const [hover,setHover]=useState(false)
+  const [openPalette,setOpenPalette]=useState<string|null>(null)
   const [expanded,setExpanded]=useState<string[]>(["Temel palet"])
   const [confirm,setConfirm]=useState(false)
   const [busy,setBusy]=useState(false)
@@ -107,7 +160,7 @@ export default function StorefrontThemePage(){
       <p className="font-semibold">Yayında: <span>{settings.activeMode==="default"?"Varsayılan tema":"Özel tema"}</span></p>
       <fieldset disabled={busy||conflict} className="flex flex-wrap gap-4">
         <legend className="sr-only">Önizlenecek ve yayınlanacak tema</legend>
-        <label className="flex gap-2 items-center"><input type="radio" name="theme-mode" checked={mode==="default"} onChange={()=>{setMode("default");setConfirm(false)}}/> Varsayılan tema</label>
+        <label className="flex gap-2 items-center"><input type="radio" name="theme-mode" checked={mode==="default"} onChange={()=>{setMode("default");setOpenPalette(null);setConfirm(false)}}/> Varsayılan tema</label>
         <label className="flex gap-2 items-center"><input type="radio" name="theme-mode" checked={mode==="custom"} onChange={()=>{setMode("custom");setConfirm(false)}}/> Özel tema</label>
       </fieldset>
       {dirty&&<p role="status" className="text-sm text-amber-800">Kaydedilmemiş renk değişiklikleri var.</p>}
@@ -150,9 +203,8 @@ export default function StorefrontThemePage(){
         const disabled=busy||conflict||mode!=="custom"
         return <div key={t.key} className="rounded border p-3 min-w-0 space-y-1">
           <label htmlFor={t.key+"-hex"} className="block text-sm font-medium break-words">{t.label}</label>
+          <ColorPalette token={t} value={value} disabled={disabled} triggerDisabled={busy||conflict} open={openPalette===t.key} onToggle={()=>{if(mode==="default"){setMode("custom");setConfirm(false);setOpenPalette(t.key)}else setOpenPalette(k=>k===t.key?null:t.key)}} onChange={v=>change(t.key,v)}/>
           <div className="flex flex-wrap items-center gap-2">
-            <input type="color" aria-label={t.label+" renk seçici"} disabled={disabled} value={(validColor(value)?value:t.defaultValue).slice(0,7)} onChange={e=>change(t.key,e.target.value+(validColor(value)&&value.length===9?value.slice(7):""))} className="w-10 h-9 flex-none"/>
-            <input id={t.key+"-hex"} className="border rounded px-2 py-2 text-sm w-28" disabled={disabled} maxLength={9} value={value} onChange={e=>change(t.key,e.target.value)} aria-invalid={!validColor(value)} aria-describedby={t.key+"-hint"}/>
             <Button size="sm" variant="outline" disabled={disabled||!(t.key in colors)} onClick={()=>reset(t.key)}>Sıfırla</Button>
           </div>{(t.key in colors)&&validColor(value)&&<Button size="sm" variant="outline" disabled={disabled} onClick={()=>{const matches=settings.tokens.filter(x=>x.defaultValue.toUpperCase()===t.defaultValue.toUpperCase());if(window.confirm(matches.length+" aynı varsayılan renkli öğeye bu rengi uygulamak istiyor musunuz?")){setColors(c=>({...c,...Object.fromEntries(matches.map(x=>[x.key,value]))}));setConfirm(false)}}}>Aynı varsayılan renklere uygula</Button>}<p id={t.key+"-hint"} className="text-xs break-words">Varsayılan: {t.defaultValue}{!validColor(value)&&<span className="text-red-800"> • #RRGGBB veya #RRGGBBAA gerekli.</span>}</p>
         </div>
