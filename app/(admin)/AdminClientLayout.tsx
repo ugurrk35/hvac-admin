@@ -171,6 +171,11 @@ const menuItems = [
     icon: Settings,
     submenu: [
       {
+        title: "Site logosu",
+        href: "/settings/site-branding",
+        icon: Settings,
+      },
+      {
         title: "Marketing",
         href: "/settings/marketing",
         icon: Settings,
