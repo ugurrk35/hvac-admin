@@ -167,12 +167,17 @@ const menuItems = [
     icon: Shield,
   },
   {
-    title: "Settings",
+    title: "Ayarlar",
     icon: Settings,
     submenu: [
       {
         title: "Site logosu",
         href: "/settings/site-branding",
+        icon: Settings,
+      },
+      {
+        title: "Tema Yönetimi",
+        href: "/settings/storefront-theme",
         icon: Settings,
       },
       {
